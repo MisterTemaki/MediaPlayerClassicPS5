@@ -15,6 +15,13 @@ PS5 port by [github.com/MisterTemaki](https://github.com/MisterTemaki), with the
 
 ![Media Player Classic PS5](docs/screenshots/window.png)
 
+**1.7.2: issue #13, Cross in the file browser.** In a dialog or a menu, the D-pad, L1 / R1, L2 / R2 and Triangle now
+hide the pointer (in the playlist, Up / Down), so Cross acts on what is highlighted. Up to 1.7.1, once the pointer had
+been left over the file browser's list (File > Quick Open File), Cross opened the folder under it whatever the D-pad had
+highlighted (reported by Sulfurico-One64, who also found the cause). With the pointer outside the file browser, Cross
+opens what is highlighted in its list. The left stick brings the pointer back. See the
+[1.7.2 release notes](docs/RELEASE-NOTES-v1.7.2.md).
+
 **1.7.1: issue #11 (the logo alone on the screen) and an audit's fixes.** The app always starts in its window now:
 up to 1.7.0, full screen was saved as "Launch files in fullscreen", so after a film in full screen the next start
 showed only the logo. With the menu bar hidden, the OSD says which button opens the menu. A network share that
@@ -435,7 +442,10 @@ and the pointer appears: then **Cross** (or pressing the touchpad) clicks and **
 with two fingers) right-clicks (the context menu), as with a mouse -- unless Options > Player > Keys gives Square
 another action, which it then does with the pointer too while the touchpad is the pointer (1.5.3); it hides after 3 seconds still (then pressing
 the touchpad only shows it again, so a click never lands where it was hidden). Holding Cross
-(or the touchpad pressed) on a window's title bar drags the window (1.5). Without the pointer the buttons are keys:
+(or the touchpad pressed) on a window's title bar drags the window (1.5). In a menu or a dialog, the D-pad, L1 / R1,
+L2 / R2 and Triangle hide the pointer at once (in the playlist, Up / Down), so Cross acts on what is highlighted; with
+the pointer outside the file browser, Cross opens what is highlighted in its list (1.7.2, #13). Without the pointer
+the buttons are keys:
 
 | Button | In the window (by default: Options > Player > Keys) | In a menu / dialog |
 |---|---|---|

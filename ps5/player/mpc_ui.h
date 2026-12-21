@@ -67,6 +67,9 @@ struct InputEvent
 	Key key = Key::None;
 	bool repeat = false;
 	std::string text;
+	// 1.7.2 (#13): a left click made by Cross with the pointer showing (not the touchpad's click): over a dialog, one with the
+	// pointer outside the dialog is that dialog's Enter instead (WindowManager::Dispatch)
+	bool from_cross = false;
 };
 
 // The pad as a mouse and a keyboard: the left stick moves the pointer, Cross clicks while the pointer is
@@ -74,6 +77,10 @@ struct InputEvent
 // touchpad moves the pointer too (relative, as a laptop's), its click is a left click (two fingers: a right click).
 // 1.5.3 (#3): SetSquareClick(false) makes Square its key always, the pointer showing or not (the window sets it when
 // Options > Player > Keys gives Square another action and no menu or dialog is open).
+// 1.7.2 (#13): the D-pad, L1 / R1, L2 / R2 and Triangle move the highlight in menus and dialogs, Up / Down in the
+// playlist: while one of them has the buttons (SetKeysHidePointer: the window sets it each frame), pressing one of those
+// hides the pointer, so the next Cross acts on what is highlighted, not on whatever the pointer was left over. In the
+// window the others stay the player's keys (seek, volume...) and the pointer stays.
 class InputMapper
 {
 public:
@@ -89,6 +96,8 @@ public:
 	void SetSpeed(int s) { speed_ = s; }
 	void SetTouchpad(bool on) { touchpad_ = on; }
 	void SetSquareClick(bool on) { square_clicks_ = on; }
+	enum class HideKeys { None, MenusAndDialogs, PlaylistUpDown };
+	void SetKeysHidePointer(HideKeys k) { keys_hide_pointer_ = k; }
 	int WheelDir() const { return wheel_dir_; } // 1.5.3: the right stick held up (1) / down (-1) / neither (0)
 
 private:
@@ -102,6 +111,7 @@ private:
 	double repeat_at_[32] = {};
 	bool cross_click_ = false, square_click_ = false;
 	bool square_clicks_ = true; // Square right-clicks while the pointer shows (1.5.3: false, always its key)
+	HideKeys keys_hide_pointer_ = HideKeys::None; // 1.7.2 (#13): a menu, a dialog or the playlist has the keys
 	int speed_ = 3;
 	double wheel_acc_ = 0;
 	int wheel_dir_ = 0; // the right stick: -1 / 0 / 1 as it is pushed now
@@ -379,6 +389,9 @@ public:
 	virtual bool OnEvent(const InputEvent& ev);
 	virtual void OnOk() { EndDialog(1); }
 	virtual void OnCancel() { EndDialog(2); }
+	// 1.7.2 (#13): Cross with the pointer outside this dialog opens what is highlighted (the file browser, its list
+	// focused); false (the default): such a click does nothing
+	virtual bool CrossOutsideOpens() const { return false; }
 	virtual void Tick() {} // once per frame
 	// 1.5: dragged by its title bar (the pointer, Cross or the touchpad's click held), as on Windows: the window and its
 	// controls move by (dx, dy); OnMove moves a dialog's places of its own, OnMoveDone says where it ended (to remember)
@@ -441,6 +454,7 @@ public:
 private:
 	std::vector<std::unique_ptr<Dialog>> dialogs_;
 	std::vector<std::unique_ptr<Popup>> popups_;
+	bool cross_as_enter_ = false; // 1.7.2 (#13): a Cross press became a dialog's Enter: its release is not a click either
 };
 
 // MessageBox (MB_OK / MB_YESNO / MB_OKCANCEL, | MB_DEFBUTTON2: the second button is the default, as on Windows),

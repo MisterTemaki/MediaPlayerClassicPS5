@@ -247,6 +247,8 @@ private:
 	std::vector<std::string> playlist_;
 	int pl_cur_ = -1, pl_sel_ = -1, pl_top_ = 0;
 	bool pl_focus_ = false;
+	// the playlist takes Up / Down / Cross / Circle: it has the focus, it is on the screen (not in full screen) and not empty
+	bool PlaylistHasKeys() const { return pl_focus_ && s_.show_playlist && !r_playlist_.IsRectEmpty() && !playlist_.empty(); }
 	std::vector<double> pl_durations_;
 
 	// layout
@@ -3664,8 +3666,9 @@ void MainFrame::DoPadAction(PadAction a, PadButton from, bool repeat)
 
 void MainFrame::OnKey(Key k, bool repeat)
 {
-	// the playlist, when it has the focus: Up/Down choose, Cross plays, Circle gives the focus back
-	if (pl_focus_ && s_.show_playlist && !playlist_.empty())
+	// the playlist, when it has the focus: Up/Down choose, Cross plays, Circle gives the focus back (1.7.2: only while it
+	// is on the screen: in full screen, Cross played the playlist's highlighted file instead of Play / Pause)
+	if (PlaylistHasKeys())
 	{
 		switch (k)
 		{
@@ -4026,6 +4029,11 @@ int MainFrame::Run(const std::string& first)
 		// to 1.5.2 -- it is the only one left then, the playlist's own menu included)
 		input_.SetSquareClick(s_.pad[int(PadButton::Square)] == DefaultPadAction(PadButton::Square) ||
 							  WindowManager::Get().HasModal() || !s_.touchpad_pointer);
+		// 1.7.2 (#13): in a menu or a dialog the D-pad hides the pointer, in the playlist (shown, with the focus) Up / Down:
+		// Cross is then the highlighted item's
+		input_.SetKeysHidePointer(WindowManager::Get().HasModal() ? InputMapper::HideKeys::MenusAndDialogs
+								  : PlaylistHasKeys()          ? InputMapper::HideKeys::PlaylistUpDown
+															   : InputMapper::HideKeys::None);
 		input_.Poll(events);
 		for (const InputEvent& ev : events)
 		{

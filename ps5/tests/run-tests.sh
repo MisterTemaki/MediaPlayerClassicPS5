@@ -4039,5 +4039,52 @@ cp "$T/dump/flip00050.ppm" "$WORK/t44-misc-page.ppm" 2>/dev/null
 nosan "$T"
 fi
 
+if want 45; then
+echo "== 45. 1.7.2 (#13): the file browser with the pointer left showing: Cross opens what the D-pad highlights"
+log() { grep -q -- "$2" "$1/root/logs/boot.log"; }
+T=$(newroot t45)
+for i in $(seq -w 1 24); do mkdir -p "$T/root/media/Folder $i"; done
+ini "$T" "LastDir=$T/root/media"
+# a: the Open dialog (Folder 01 highlighted), the pointer over the middle of its list (another folder), Down on the
+# D-pad (Folder 02), Cross: Folder 02 opens, not the folder under the pointer
+rc=$(run "$T" "0:0;100:$DOWN;102:0;120:$CROSS;122:0" "30:cmd quickopen;60:mouse 960,540;200:quit" "90,110")
+B=$T/root/logs/boot.log
+expect "[ $rc = 0 ] && log $T 'the pointer hidden by a button' && log $T 'file browser at $T/root/media: 24 entries' && log $T 'file browser at $T/root/media/Folder 02: 0 entries'" "the pointer over the list (still showing when Down hid it), Down then Cross: Folder 02 (the D-pad's) opens"
+expect "[ \"\$(grep -c 'file browser at $T/root/media/Folder' $B)\" = 1 ]" "  and no other folder (not the one under the pointer)"
+nosan "$T"
+# b: the pointer outside the browser, no D-pad: Cross opens what is highlighted in its list (Folder 01), not a click on
+# nothing
+T=$(newroot t45b)
+for i in $(seq -w 1 24); do mkdir -p "$T/root/media/Folder $i"; done
+ini "$T" "LastDir=$T/root/media"
+rc=$(run "$T" "0:0;120:$CROSS;122:0" "30:cmd quickopen;60:mouse 20,1000;200:quit" "")
+expect "[ $rc = 0 ] && log $T 'Cross outside the dialog: what is highlighted opens' && log $T 'file browser at $T/root/media/Folder 01:' && [ \"\$(grep -c 'file browser at $T/root/media/Folder' $T/root/logs/boot.log)\" = 1 ]" "the pointer outside the browser, Cross: the highlighted folder (Folder 01) opens"
+nosan "$T"
+# c: the pointer over the list and no D-pad: Cross is still the pointer's click (as up to 1.7.1), which opens the
+# folder under the pointer (one click opens a list's row on the console), not Folder 01, the one highlighted
+T=$(newroot t45c)
+for i in $(seq -w 1 24); do mkdir -p "$T/root/media/Folder $i"; done
+ini "$T" "LastDir=$T/root/media"
+rc=$(run "$T" "0:0;120:$CROSS;122:0" "30:cmd quickopen;60:mouse 960,540;200:quit" "")
+expect "[ $rc = 0 ] && ! log $T 'file browser at $T/root/media/Folder 01:' && [ \"\$(grep -c 'file browser at $T/root/media/Folder' $T/root/logs/boot.log)\" = 1 ]" "no D-pad: Cross clicks where the pointer is (the folder under it opens, not the highlighted Folder 01)"
+nosan "$T"
+# d: another dialog (About, its OK button focused), the pointer outside it, Cross: nothing (an Enter there could answer a
+# question's Yes): the dialog stays as it was
+T=$(newroot t45d)
+rc=$(run "$T" "0:0;120:$CROSS;122:0" "30:cmd about;60:mouse 20,1000;200:quit" "110,150")
+expect "[ $rc = 0 ] && ! log $T 'Cross outside the dialog' && python3 -c \"
+import sys
+a = open('$T/dump/flip00110.ppm', 'rb').read(); b = open('$T/dump/flip00150.ppm', 'rb').read()
+sys.exit(0 if len(a) == len(b) and a[-1920 * 3 * 700:-1920 * 3 * 200] == b[-1920 * 3 * 700:-1920 * 3 * 200] else 1)\"" "another dialog (About), Cross with the pointer outside: nothing happens (the dialog stays open, as up to 1.7.1)"
+nosan "$T"
+# e: the playlist (View > Playlist: shown, with the focus), Down to its second file, then full screen, where it isn't
+# shown: Cross is Play / Pause there, not the playlist's (up to 1.7.1 it opened the second file)
+T=$(newroot t45e)
+cp "$MEDIA/chapters.mkv" "$MEDIA/red.mp4" "$MEDIA/list.m3u" "$T/root/media/"
+rc=$(run "$T" "0:0;40:$DOWN;42:0;80:$CROSS;82:0" "20:cmd playlist;60:cmd fullscreen;120:quit" "" "$T/root/media/list.m3u")
+expect "[ $rc = 0 ] && log $T 'open .*red.mp4' && ! log $T 'open .*chapters.mkv'" "the playlist hidden by full screen: Cross doesn't open its highlighted file"
+nosan "$T"
+fi
+
 echo "passed $PASS, failed $FAIL  (work dir $WORK)"
 [ $FAIL = 0 ]

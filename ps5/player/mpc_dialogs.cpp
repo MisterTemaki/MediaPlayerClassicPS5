@@ -474,6 +474,13 @@ class FileBrowser : public Dialog
 public:
 	BrowseFilter filter = BrowseFilter::Media;
 	std::function<void(const std::string&)> done;
+	// 1.7.2 (#13): Cross with the pointer outside the browser opens what the D-pad highlighted in the list (never a
+	// button the focus is on: Open, Cancel, Up..., nor the places, which take no Enter: Open would get it)
+	bool CrossOutsideOpens() const override
+	{
+		const Control* f = focus >= 0 && focus < int(controls.size()) ? controls[size_t(focus)].get() : nullptr;
+		return f && f == list;
+	}
 	std::string dir; // "" = This PS5
 	std::vector<std::string> back, forward;
 	std::vector<FsEntry> entries;
@@ -739,6 +746,9 @@ public:
 			std::vector<FsEntry> all;
 			ListDir(dir, all, &error);
 			Fill(std::move(all));
+			// 1.7.2 (#13): which folder the browser opened, as for a share (the debug log; the tests follow it)
+			if (dir.compare(0, 7, "disc://") != 0)
+				OrbisLog("[ui] file browser at %s: %s", dir.c_str(), error.empty() ? Fmt("%zu entries", entries.size()).c_str() : error.c_str());
 		}
 		address->text = dir.empty() ? T("This PS5") : dir == "smb://" ? T("Network") : HideSecret(dir);
 		name->text = filter == BrowseFilter::Folder ? (dir.empty() || dir == "smb://" ? "" : FileName(dir)) : "";

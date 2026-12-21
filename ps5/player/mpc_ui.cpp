@@ -301,6 +301,22 @@ void InputMapper::Poll(std::vector<InputEvent>& out)
 	const uint32_t released = prev_ & ~cur;
 	if (pressed)
 		input_t_ = now;
+	// 1.7.2 (#13): in a menu or a dialog the D-pad and the shoulder buttons are the keyboard (and Triangle, up one level in
+	// the file browser), in the playlist Up / Down: the pointer hides, and Cross below (this poll's too) is the highlighted
+	// item's Enter. Up to 1.7.1 each Cross click kept the pointer showing, so with the pointer left over a list, Cross kept
+	// opening the item under it whatever the D-pad had highlighted.
+	const uint32_t hide_mask =
+		keys_hide_pointer_ == HideKeys::MenusAndDialogs ? (SCE_PAD_BUTTON_LEFT | SCE_PAD_BUTTON_RIGHT | SCE_PAD_BUTTON_UP |
+															  SCE_PAD_BUTTON_DOWN | SCE_PAD_BUTTON_L1 | SCE_PAD_BUTTON_R1 |
+															  SCE_PAD_BUTTON_L2 | SCE_PAD_BUTTON_R2 | SCE_PAD_BUTTON_TRIANGLE)
+		: keys_hide_pointer_ == HideKeys::PlaylistUpDown ? (SCE_PAD_BUTTON_UP | SCE_PAD_BUTTON_DOWN)
+														 : 0u;
+	if (pressed & hide_mask)
+	{
+		if (CursorVisible())
+			OrbisLog("[ui] the pointer hidden by a button: Cross is the highlighted item's");
+		cursor_t_ = -100;
+	}
 	// Cross and Square: clicks while the pointer shows, keys otherwise (1.5.3: Square its key always when the window
 	// says so -- Square given another action in Options > Player > Keys)
 	if (pressed & SCE_PAD_BUTTON_CROSS)
@@ -312,6 +328,7 @@ void InputMapper::Poll(std::vector<InputEvent>& out)
 			InputEvent e{InputEvent::LButtonDown};
 			e.x = int(cx_);
 			e.y = int(cy_);
+			e.from_cross = true;
 			out.push_back(e);
 		}
 		else
@@ -341,6 +358,7 @@ void InputMapper::Poll(std::vector<InputEvent>& out)
 			InputEvent e{InputEvent::LButtonUp};
 			e.x = int(cx_);
 			e.y = int(cy_);
+			e.from_cross = true;
 			out.push_back(e);
 		}
 	}
@@ -1758,6 +1776,14 @@ bool WindowManager::Dispatch(const InputEvent& ev)
 	// the right stick's left / right are the window's keys only: menus and dialogs don't see them
 	if (ev.type == InputEvent::KeyDown && (ev.key == Key::StickLeft || ev.key == Key::StickRight))
 		return !popups_.empty() || !dialogs_.empty();
+	// 1.7.2 (#13): the release of a Cross press that was a dialog's Enter (below) is no click either
+	if (ev.type == InputEvent::LButtonUp && ev.from_cross && cross_as_enter_)
+	{
+		cross_as_enter_ = false;
+		return true;
+	}
+	if (ev.type == InputEvent::LButtonDown)
+		cross_as_enter_ = false;
 	if (!popups_.empty())
 	{
 		Popup* p = popups_.back().get();
@@ -1769,7 +1795,21 @@ bool WindowManager::Dispatch(const InputEvent& ev)
 	}
 	if (!dialogs_.empty())
 	{
-		dialogs_.back()->OnEvent(ev);
+		Dialog* d = dialogs_.back().get();
+		// 1.7.2 (#13): Cross with the pointer outside the file browser clicks nothing there (a dialog keeps the window from
+		// the pointer): it opens what the D-pad highlighted in the browser's list or places instead (the reporter's second
+		// suggestion). Only there: in another dialog, or on a button, a click outside stays nothing (an Enter there could
+		// answer Yes to a question, or press Delete again)
+		if (ev.type == InputEvent::LButtonDown && ev.from_cross && !d->rect.PtInRect(ev.x, ev.y) && d->CrossOutsideOpens())
+		{
+			OrbisLog("[ui] Cross outside the dialog: what is highlighted opens");
+			cross_as_enter_ = true;
+			InputEvent enter{InputEvent::KeyDown};
+			enter.key = Key::Enter;
+			d->OnEvent(enter);
+			return true;
+		}
+		d->OnEvent(ev);
 		return true;
 	}
 	return false;
