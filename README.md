@@ -19,7 +19,8 @@ PS5 port by [github.com/MisterTemaki](https://github.com/MisterTemaki), with the
 hide the pointer (in the playlist, Up / Down), so Cross acts on what is highlighted. Up to 1.7.1, once the pointer had
 been left over the file browser's list (File > Quick Open File), Cross opened the folder under it whatever the D-pad had
 highlighted (reported by Sulfurico-One64, who also found the cause). With the pointer outside the file browser, Cross
-opens what is highlighted in its list. The left stick brings the pointer back. See the
+opens what is highlighted in its list. The left stick brings the pointer back. Also fixed: an address kept with its
+password opened without it when the app couldn't save its encrypted password file at the start. See the
 [1.7.2 release notes](docs/RELEASE-NOTES-v1.7.2.md).
 
 **1.7.1: issue #11 (the logo alone on the screen) and an audit's fixes.** The app always starts in its window now:

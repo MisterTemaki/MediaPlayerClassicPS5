@@ -25,6 +25,13 @@ Reported by Sulfurico-One64, who also found the cause: the pointer.
 - With Debug logs on, `boot.log` says which folder the file browser lists, for the console's folders and USB drives
   as it already did for network shares.
 
+### Fixed: saved network passwords
+
+- An address kept with its password (Recent Files, Favorites...) opened without the password, and the server refused
+  it, when the app couldn't save its encrypted password file at the start (its key folder not private, for example).
+  The password taken out of the old address is now used either way; it is still never written to `mpc-hc.ini` or
+  the logs.
+
 ### Updating
 
 - From 1.7.1 or an older version with the updater, choose **Help > Check for updates**, install the update and
@@ -52,7 +59,11 @@ Miscellaneous > Debug logs** first, then do again what went wrong, so `boot.log`
   opens the highlighted folder; with no D-pad, Cross still clicks the folder under the pointer, which opens it. In
   another dialog (About), Cross with the pointer outside it changes nothing, and in full screen the hidden playlist
   doesn't take Cross. On 1.7.1's code the first two and the last fail.
-- The rest of the suite gives the same results as on 1.7.1's code.
+- Group 30 opens a Recent File from a local server that asks for a password (Basic authentication): the file plays,
+  the server receives the password, and the password is only in `credentials.enc`, also when that file can't be saved
+  (the second case fails on 1.7.1's code). Its old check looked for a log line from 1.5, before the passwords were
+  encrypted in 1.6.2, and had failed since then.
+- The credentials tests and the network groups pass; the rest of the suite gives the same results as on 1.7.1's code.
 
 ### Credits
 
