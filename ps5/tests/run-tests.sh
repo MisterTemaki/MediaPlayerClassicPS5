@@ -1849,12 +1849,27 @@ python3 tests/http_range.py "$MEDIA" "$APORT" bob:s3cret >"$T/http.txt" 2>&1 &
 APID=$!
 listening $APORT
 printf '[Settings]\n[Recent File List]\nFile1=http://bob:s3cret@127.0.0.1:%s/red.mp4\n' $APORT >$T/root/mpc-hc.ini
-rc=$(OFFLINE=0 MPCPS5_HOST_DRAWN=$T/drawn.txt run "$T" "0:0" "30:cmd open;60:key menu;150:state;160:quit" "")
+rc=$(MPCPS5_HOST_DRAWN=$T/drawn.txt run "$T" "0:0" "30:cmd open;60:key menu;150:state;160:quit" "")
 kill $APID 2>/dev/null
+wait $APID 2>/dev/null # (the port is used again just below: the old server gone first)
 touch $T/drawn.txt
 expect "[ $rc = 0 ] && grep -qx 'http://bob@127.0.0.1:$APORT/red.mp4' $T/drawn.txt && ! grep -q s3cret $T/drawn.txt" "an http:// password in the Recent Files: shown without it in the Open dialog"
 expect "log30() { grep -q -- \"\$1\" $T/root/logs/boot.log; }; log30 '\[ui\] open http://bob@127.0.0.1:$APORT/red.mp4' && [ \"\$(field $T 1 1)\" = 2 ] && grep -q '^auth ok$' $T/http.txt" "OK opens it with its password: the server that asks for it gets it, and the file plays"
 expect "! grep -rq s3cret $T/root/mpc-hc.ini $T/root/logs && [ -s $T/root/credentials.enc ] && grep -q '^File1=http://bob@127.0.0.1:$APORT/red.mp4$' $T/root/mpc-hc.ini" "  the password kept encrypted (credentials.enc), never in mpc-hc.ini or the logs"
+nosan "$T"
+# f: (1.7.3) the same when the encrypted store can't be saved at the start (its key folder isn't private): the password
+# taken out of the old address waits in memory, and it is still the one used (up to 1.7.2 the address shown without it
+# opened without it: the server's 401)
+T=$(newroot t30f)
+python3 tests/http_range.py "$MEDIA" "$APORT" bob:s3cret >"$T/http.txt" 2>&1 &
+APID=$!
+listening $APORT
+mkdir -p $T/root/.credentials-device && chmod 755 $T/root/.credentials-device
+printf '[Settings]\n[Recent File List]\nFile1=http://bob:s3cret@127.0.0.1:%s/red.mp4\n' $APORT >$T/root/mpc-hc.ini
+rc=$(run "$T" "0:0" "30:cmd open;60:key menu;150:state;160:quit" "")
+kill $APID 2>/dev/null
+wait $APID 2>/dev/null
+expect "[ $rc = 0 ] && [ ! -e $T/root/credentials.enc ] && [ \"\$(field $T 1 1)\" = 2 ] && grep -q '^auth ok$' $T/http.txt && ! grep -rq s3cret $T/root/logs" "the store not saved (its key folder not private): the password still reaches the server, the file plays"
 nosan "$T"
 fi
 

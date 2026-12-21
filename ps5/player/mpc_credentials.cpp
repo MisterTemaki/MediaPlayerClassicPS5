@@ -421,8 +421,19 @@ std::string Store::Resolve(const std::string& url) const
 	if (scheme == std::string::npos || !HasUser(url)) return url;
 	const size_t end = std::min(url.find('/', scheme + 3), url.size());
 	account = url.substr(0, end);
-	const auto local = session_.find(account), saved = entries_.find(account);
-	const std::string* password = local != session_.end() ? &local->second : saved != entries_.end() ? &saved->second : nullptr;
+	// 1.7.3: the same order as Merged(), this session's first: a password moved out of an old inline address (legacy_) or
+	// waiting to be saved (staged_) counts too. Up to 1.7.2 only the saved ones did, so when the encrypted store couldn't
+	// be saved at the start (its key folder not private, say), an address shown without its password opened without it.
+	const std::string* password = nullptr;
+	for (const Entries* from : {&session_, &staged_, &entries_, &legacy_})
+	{
+		const auto it = from->find(account);
+		if (it != from->end())
+		{
+			password = &it->second;
+			break;
+		}
+	}
 	if (!password) return url;
 	const size_t at = url.rfind('@', end);
 	return url.substr(0, at) + ":" + *password + url.substr(at);
