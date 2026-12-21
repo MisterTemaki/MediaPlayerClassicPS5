@@ -1839,13 +1839,22 @@ rc=$(run "$T" "0:0" "40:state;50:quit" "35" "$T/root/media/bigcover.mp3")
 expect "[ $rc = 0 ] && [ \"\$(field $T 1 1)\" = 2 ] && grep -q \"the cover picture ([0-9]* bytes) can't be read, or is over 8192 pixels a side\" $T/root/logs/boot.log && ! $CHECK $T/dump/flip00035.ppm 960 500 blue >/dev/null" "a cover over 8192 pixels a side: not decoded, the file plays (the logo shown)"
 nosan "$T"
 # e: an http:// address with a password in the Recent Files: the Open dialog shows it without the password (1.5.1
-# hid it in smb:// addresses only), and OK opens it with its password (the log shows that one as ***)
+# hid it in smb:// addresses only), and OK opens it with its password. Since 1.6.2 (#7) the password is moved to the
+# encrypted store at the start (credentials.enc; mpc-hc.ini keeps the address without it), the app's own log never
+# has it, and the player puts it back when it connects: a server that wants it (Basic authentication) plays the file.
+# (Up to 1.7.1 this test still looked for the 1.5.x log line "open http://bob:***@...", so it failed from 1.6.2 on.)
 T=$(newroot t30e)
-printf '[Settings]\n[Recent File List]\nFile1=http://bob:s3cret@127.0.0.1:9/x.mp4\n' >$T/root/mpc-hc.ini
-rc=$(MPCPS5_HOST_DRAWN=$T/drawn.txt run "$T" "0:0" "30:cmd open;60:key menu;120:quit" "")
+APORT=$((40000 + RANDOM % 10000))
+python3 tests/http_range.py "$MEDIA" "$APORT" bob:s3cret >"$T/http.txt" 2>&1 &
+APID=$!
+listening $APORT
+printf '[Settings]\n[Recent File List]\nFile1=http://bob:s3cret@127.0.0.1:%s/red.mp4\n' $APORT >$T/root/mpc-hc.ini
+rc=$(OFFLINE=0 MPCPS5_HOST_DRAWN=$T/drawn.txt run "$T" "0:0" "30:cmd open;60:key menu;150:state;160:quit" "")
+kill $APID 2>/dev/null
 touch $T/drawn.txt
-expect "[ $rc = 0 ] && grep -qx 'http://bob@127.0.0.1:9/x.mp4' $T/drawn.txt && ! grep -q s3cret $T/drawn.txt" "an http:// password in the Recent Files: shown without it in the Open dialog"
-expect "grep -q '\[ui\] open http://bob:\*\*\*@127.0.0.1:9/x.mp4' $T/root/logs/boot.log" "OK opens the address with its password"
+expect "[ $rc = 0 ] && grep -qx 'http://bob@127.0.0.1:$APORT/red.mp4' $T/drawn.txt && ! grep -q s3cret $T/drawn.txt" "an http:// password in the Recent Files: shown without it in the Open dialog"
+expect "log30() { grep -q -- \"\$1\" $T/root/logs/boot.log; }; log30 '\[ui\] open http://bob@127.0.0.1:$APORT/red.mp4' && [ \"\$(field $T 1 1)\" = 2 ] && grep -q '^auth ok$' $T/http.txt" "OK opens it with its password: the server that asks for it gets it, and the file plays"
+expect "! grep -rq s3cret $T/root/mpc-hc.ini $T/root/logs && [ -s $T/root/credentials.enc ] && grep -q '^File1=http://bob@127.0.0.1:$APORT/red.mp4$' $T/root/mpc-hc.ini" "  the password kept encrypted (credentials.enc), never in mpc-hc.ini or the logs"
 nosan "$T"
 fi
 

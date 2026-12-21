@@ -1,11 +1,15 @@
 #!/usr/bin/env python3
 """A tiny HTTP server with Range requests (as real web servers have), for the http:// tests.
 
-  http_range.py <dir> <port>
+  http_range.py <dir> <port> [user:password]
+
+With user:password every request needs that Basic authentication (401 otherwise); each request's outcome is printed
+("auth ok" / "auth missing" / "auth wrong", flushed at once) for the tests to read.
 """
-import http.server, os, sys
+import base64, http.server, os, sys
 
 root, port = sys.argv[1], int(sys.argv[2])
+need = ('Basic ' + base64.b64encode(sys.argv[3].encode()).decode()) if len(sys.argv) > 3 else None
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -13,6 +17,15 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         super().__init__(*a, directory=root, **k)
 
     def send_head(self):
+        if need is not None:
+            got = self.headers.get('Authorization')
+            print('auth ok' if got == need else 'auth missing' if got is None else 'auth wrong', flush=True)
+            if got != need:
+                self.send_response(401)
+                self.send_header('WWW-Authenticate', 'Basic realm="mpc"')
+                self.send_header('Content-Length', '0')
+                self.end_headers()
+                return None
         path = self.translate_path(self.path)
         if not os.path.isfile(path):
             return super().send_head()
